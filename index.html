@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>yt4b Storage Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one working page. Summary (free vs filled) first, then pods, then the drive rack; a drawer opens one drive. Clients is the second view. */
+:root {
+  --bg: #eef2f4; --surface: #ffffff; --surface-2: #f6f8f9; --ink: #142029; --muted: #5a6875; --line: #d6dde2;
+  --accent: #0b7480; --accent-soft: #d8eef0; --accent-ink: #ffffff;
+  --used: #35556e; --free: #bfe1e4; --unknown: #dfe4e8;
+  --ok: #1d7a4b; --warn: #a96300; --crit: #bb3326; --warn-soft: #fbeed8; --crit-soft: #f8e0dd;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e151b; --surface: #16202a; --surface-2: #1b2732; --ink: #e5ecf1; --muted: #95a3b0; --line: #2a3743;
+  --accent: #46b8c2; --accent-soft: #163a40; --accent-ink: #062126;
+  --used: #7d9cb6; --free: #1d4a50; --unknown: #26323d;
+  --ok: #4fc58c; --warn: #e5a540; --crit: #f06d5f; --warn-soft: #3a2d14; --crit-soft: #3d1e1b;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e151b; --surface: #16202a; --surface-2: #1b2732; --ink: #e5ecf1; --muted: #95a3b0; --line: #2a3743;
+  --accent: #46b8c2; --accent-soft: #163a40; --accent-ink: #062126;
+  --used: #7d9cb6; --free: #1d4a50; --unknown: #26323d;
+  --ok: #4fc58c; --warn: #e5a540; --crit: #f06d5f; --warn-soft: #3a2d14; --crit-soft: #3d1e1b;
+  color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px }
+.wrap { max-width: 1180px; margin: 0 auto }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em }
+h1 { font-size: 22px } h2 { font-size: 17px } h3 { font-size: 15px }
+.num, .mono { font-family: var(--font-data); font-variant-numeric: tabular-nums }
+.muted { color: var(--muted) }
+.small { font-size: 12.5px }
+.label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600 }
+button, select, input { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg) }
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 14px 10px; border-bottom: 1px solid var(--line) }
+.toprow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; justify-content: space-between }
+.brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap }
+.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px }
+.tabs a, .tabs button { font: inherit; border: 0; background: transparent; cursor: pointer; text-decoration: none; color: var(--muted); padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px }
+.tabs a[aria-current="page"], .tabs button[aria-current="page"] { background: var(--ink); color: var(--bg) }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 13px }
+.btn:hover { border-color: var(--muted) }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
+.btn.danger { color: var(--crit); border-color: var(--crit) }
+.btn.ghost { background: transparent; border-color: transparent; padding: 6px 8px }
+.btn:disabled { opacity: .5; cursor: default }
+.banner { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--ink); font-size: 13px }
+
+main { display: grid; gap: 22px; padding-top: 18px }
+section.block { display: grid; gap: 12px }
+.sechead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap }
+
+/* Summary */
+.summary { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px }
+@media (max-width: 860px) { .summary { grid-template-columns: minmax(0, 1fr) } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0 }
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px }
+.fig .v { font-family: var(--font-data); font-size: clamp(20px, 3.6vw, 30px); font-weight: 500; line-height: 1.1 }
+.fig .v small { font-size: 0.5em; color: var(--muted); margin-left: 3px }
+.fig .s { font-size: 12.5px; color: var(--muted) }
+.bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--unknown) }
+.bar.big { height: 18px }
+.bar > span { display: block; height: 100% }
+.bar .u { background: var(--used) } .bar .f { background: var(--free) }
+.bar .u.hot { background: var(--crit) } .bar .u.warmish { background: var(--warn) }
+.bar .x { background: repeating-linear-gradient(135deg, var(--unknown) 0 5px, transparent 5px 9px) }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 12.5px; color: var(--muted) }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px }
+.split { display: grid; gap: 10px; margin-top: 14px }
+.splitrow { display: grid; grid-template-columns: 88px minmax(0, 1fr) 150px; gap: 10px; align-items: center }
+@media (max-width: 520px) { .splitrow { grid-template-columns: 70px minmax(0, 1fr); } .splitrow .r { grid-column: 2 } }
+.r { text-align: right; font-family: var(--font-data); font-size: 12.5px; color: var(--muted) }
+@media (max-width: 520px) { .r { text-align: left } }
+
+.attn { display: grid; gap: 6px }
+.attn button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px }
+.attn button:hover { border-color: var(--muted) }
+.attn button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft) }
+.attn .n { font-family: var(--font-data); font-weight: 500; min-width: 2ch; text-align: right }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px }
+.dot.crit { background: var(--crit) } .dot.warn { background: var(--warn) } .dot.acc { background: var(--accent) } .dot.mut { background: var(--muted) }
+
+/* Pods */
+.cfig { display: flex; gap: 18px; align-items: end; flex-wrap: wrap }
+.cfig .v { font-family: var(--font-data); font-size: 30px; font-weight: 600; line-height: 1.1 } .cfig .v small { font-size: 15px; margin-left: 4px; color: var(--muted) }
+.crow { grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 90px 120px }
+.crow .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.cbar { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden } .cbar i { display: block; height: 100%; background: var(--accent); border-radius: 99px }
+@media (max-width: 700px) { .crow { grid-template-columns: minmax(0, 1fr) auto } .crow .ell { grid-column: 1 / -1; grid-row: 2 } .crow .cbar { display: none } }
+.pods { display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden }
+.podrow { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 170px 64px; gap: 14px; align-items: center; padding: 10px 14px;
+  background: var(--surface); border: 0; text-align: left; width: 100% }
+.podrow:hover { background: var(--surface-2) }
+.podrow[aria-pressed="true"] { background: var(--accent-soft) }
+.podrow .nm b { display: block } .podrow .nm span { font-size: 12.5px; color: var(--muted) }
+@media (max-width: 700px) { .podrow { grid-template-columns: minmax(0, 1fr) auto; } .podrow .bar { grid-column: 1 / -1; grid-row: 2 } .podrow .r:last-child { display: none } }
+
+/* Filters + rack */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.filters select, .filters input { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0 }
+.filters input { flex: 1 1 200px }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--accent); color: var(--accent); background: var(--accent-soft);
+  border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 600 }
+.rack { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px }
+.drive { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 13px 14px; text-align: left; display: grid; gap: 8px; align-content: start; min-width: 0 }
+.drive:hover { border-color: var(--muted) }
+.drive .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px }
+.tag { font-family: var(--font-data); font-weight: 500; font-size: 15px; letter-spacing: .02em }
+.type { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px }
+.who { font-size: 12.5px; color: var(--muted) }
+.line { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; flex-wrap: wrap }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line) }
+.pill.crit { color: var(--crit); background: var(--crit-soft); border-color: transparent }
+.pill.warn { color: var(--warn); background: var(--warn-soft); border-color: transparent }
+.pill.ok { color: var(--ok); border-color: transparent }
+.pill.acc { color: var(--accent); background: var(--accent-soft); border-color: transparent }
+.clients { display: flex; flex-wrap: wrap; gap: 4px }
+.cl { font-size: 11.5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--ink) }
+.flag { font-size: 12px; color: var(--warn) }
+.empty { padding: 28px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r) }
+
+/* Drawer + modal */
+.scrim { position: fixed; inset: 0; background: rgba(10, 18, 24, .45); z-index: 20 }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); background: var(--bg); z-index: 21; overflow-y: auto;
+  border-left: 1px solid var(--line); padding: calc(env(safe-area-inset-top, 0px) + 16px) max(18px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 28px) 18px;
+  display: grid; gap: 16px; align-content: start }
+.modal { position: fixed; inset: auto 0 0 0; margin: auto; top: calc(env(safe-area-inset-top, 0px) + 40px); width: min(720px, calc(100% - 24px)); max-height: calc(100% - 60px - env(safe-area-inset-top, 0px));
+  background: var(--bg); z-index: 21; overflow-y: auto; border-radius: var(--r); border: 1px solid var(--line); padding: 18px; display: grid; gap: 14px; align-content: start }
+.drawer, .modal { grid-auto-rows: max-content }
+.iconbtn { display: inline-flex; align-items: center; justify-content: center; padding: 6px; min-width: 32px; min-height: 32px }
+.modal.big { width: min(1180px, calc(100% - 24px)); top: calc(env(safe-area-inset-top, 0px) + 16px); max-height: calc(100% - 32px - env(safe-area-inset-top, 0px)) }
+.modal.big .ftable { font-size: 14px } .modal.big .tscroll table { min-width: 640px } .modal.big .ftable .sz { width: 120px }
+.dhead { display: flex; justify-content: space-between; align-items: center; gap: 10px }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+@media (max-width: 480px) { .form { grid-template-columns: minmax(0, 1fr) } }
+.field { display: grid; gap: 4px; min-width: 0 }
+.field.wide { grid-column: 1 / -1 }
+.field input, .field select, .field textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; width: 100%; min-width: 0; font: inherit; color: inherit }
+.reading { display: flex; gap: 8px; flex-wrap: wrap; align-items: end }
+.reading .field { flex: 1 1 160px }
+.ftable { width: 100%; border-collapse: collapse; font-size: 13px }
+.ftable th { text-align: left; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 6px; border-bottom: 1px solid var(--line) }
+.ftable td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: middle }
+.ftable input, .ftable select { width: 100%; min-width: 0; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 5px 6px }
+.ftable input:hover, .ftable select:hover, .ftable input:focus, .ftable select:focus { border-color: var(--line); background: var(--surface) }
+.ftable td.impcl { min-width: 170px; white-space: nowrap } .ftable td.impcl select { width: auto; max-width: 220px; border-color: var(--line); background: var(--surface) } .ftable td.impcl .flag { margin-left: 6px }
+.untable td.unname { word-break: break-word } .untable td.sz { text-align: right; font-family: var(--font-data); white-space: nowrap } .untable td .btn.ghost { padding: 4px 6px; white-space: nowrap }
+.ftable .sz { width: 92px } .ftable .sz input { text-align: right; font-family: var(--font-data) }
+.tscroll { overflow-x: auto; overflow-y: hidden; flex-shrink: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r) }
+.tscroll table { min-width: 520px }
+.confirmrow { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap }
+.note { font-size: 12.5px; padding: 9px 11px; border-radius: 8px; background: var(--warn-soft) }
+.meta { font-size: 12px; color: var(--muted) }
+
+/* Weekly check */
+.wk { display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden }
+.wkrow { display: grid; grid-template-columns: 96px minmax(0, 1fr) 120px 70px; gap: 10px; align-items: center; padding: 8px 12px; background: var(--surface) }
+.wkrow input { width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; text-align: right; font-family: var(--font-data) }
+@media (max-width: 520px) { .wkrow { grid-template-columns: 80px minmax(0, 1fr) 96px; } .wkrow .st { grid-column: 1 / -1; text-align: right } }
+
+/* Clients */
+.clist { display: grid; gap: 10px }
+.crow { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px 18px; align-items: start }
+@media (max-width: 820px) { .crow { grid-template-columns: minmax(0, 1fr) } }
+.crow .nm { display: grid; gap: 4px }
+.crow .nm input.cname { font-family: var(--font-display); font-weight: 700; font-size: 15px; border: 1px solid transparent; background: transparent; padding: 2px 4px; margin-left: -4px; border-radius: 6px; width: 100% }
+.crow .nm input.cname:hover, .crow .nm input.cname:focus { border-color: var(--line) }
+.crow .ctl { display: grid; gap: 8px }
+.crow select, .crow input[type="url"], .crow input[type="text"] { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; min-width: 0 }
+.inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); z-index: 30;
+  background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600 }
+.topbtns { display: flex; gap: 8px; flex-wrap: wrap }
+.drop { display: grid; justify-items: center; gap: 4px; padding: 22px; border: 2px dashed var(--line); border-radius: var(--r); background: var(--surface); cursor: pointer; text-align: center }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft) }
+.imp { display: grid; gap: 10px }
+.drops { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px }
+@media (max-width: 600px) { .drops { grid-template-columns: minmax(0, 1fr) } }
+.signin { max-width: 380px; margin: 48px auto 0; display: grid; gap: 14px }
+.signin .field input { padding: 9px 11px }
+.signin .err { color: var(--crit); font-size: 13px; min-height: 1em }
+body.out .tabs, body.out .topbtns { display: none }
+.whobox { display: inline-flex; align-items: baseline; gap: 6px }
+@media (prefers-reduced-motion: no-preference) { .drawer { animation: slide .18s ease-out } @keyframes slide { from { transform: translateX(24px); opacity: .6 } } }
+</style>
+</head>
+<body class="out">
+<div class="wrap">
+  <header class="top">
+    <div class="toprow">
+      <div class="brand">
+        <h1>yt4b Storage Desk</h1>
+        <span class="whobox"><span class="small muted" id="whoami"></span><button type="button" class="btn ghost small" id="signout" data-act="signout" hidden>Sign out</button></span>
+      </div>
+      <nav class="tabs" aria-label="Views">
+        <button type="button" id="tab-dashboard" data-act="tab" data-k="dashboard">Drives</button>
+        <button type="button" id="tab-clients" data-act="tab" data-k="clients">Clients</button>
+        <button type="button" id="tab-unassigned" data-act="tab" data-k="unassigned">Unassigned</button>
+      </nav>
+      <div class="topbtns"><button class="btn" id="importBtn" data-act="import">Import scan</button><button class="btn primary" id="weeklyBtn" data-act="weekly">Weekly check</button></div>
+    </div>
+    <div class="banner" id="banner" hidden></div>
+  </header>
+  <main id="main">
+    <div class="empty">Loading your drives. They appear here once the sheet answers.</div>
+  </main>
+</div>
+<div id="layer"></div>
+<div class="toast" id="toast" hidden></div>
+<script>
+/* Watchdog: if the main code below never starts, say why on the page instead of loading forever. */
+window.__deskErrors = [];
+window.addEventListener("error", function (e) { window.__deskErrors.push((e && e.message) || "Unknown error"); });
+setTimeout(function () {
+  if (window.__deskStarted) return;
+  var m = document.getElementById("main"); if (!m) return;
+  var why = window.__deskErrors.length ? window.__deskErrors.join(" | ") : "no error was reported";
+  m.innerHTML = '<div class="empty">The page\'s code didn\'t start. Reload the page. If it keeps happening, send Karan the details below.<br><span class="small muted"></span></div>';
+  m.querySelector(".muted").textContent = "Details: " + why;
+}, 8000);
+</script>
+
+<script>
+(() => {
+"use strict";
+const TB = 1000;
+const STATUSES = ["Active", "Upload then wipe", "Free to reuse", "Out of service"];
+const RULES = ["Undecided", "Keep on drive", "Upload to client link, then clear", "Delete after a set time", "Clear now"];
+const CSTATES = ["Active", "Ended", "Unclear"];
+const S = { drives: new Map(), folders: new Map(), clients: new Map(), pods: new Map(), got: {}, uid: null, canWrite: null, readOnly: false, names: {} };
+const UI = { view: "dashboard", unDrive: "all", unSort: "size", pod: "all", type: "all", status: "all", q: "", flag: null, drive: null, weekly: false, wkPod: "all", confirmDel: null, client: "", addingFolder: false, foldersFull: false, drawerSc: 0, addingClient: false, wkSaved: {}, importing: false };
+let db = null, user = null;
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const today = () => { const d = new Date(); const o = d.getTimezoneOffset(); return new Date(d - o * 60000).toISOString().slice(0, 10); };
+const nowIso = () => new Date().toISOString();
+function gb(v) { if (v == null || isNaN(v)) return "—"; v = Number(v); if (Math.abs(v) >= TB) return (v / TB).toFixed(v >= 10000 ? 1 : 2) + " TB"; if (v < 10) return v.toFixed(1) + " GB"; return Math.round(v).toLocaleString("en-IN") + " GB"; }
+function tbParts(v) { if (v == null) return ["—", ""]; return v >= TB ? [(v / TB).toFixed(1), "TB"] : [Math.round(v).toString(), "GB"]; }
+function fmtDate(iso) { if (!iso) return ""; const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso); if (isNaN(d)) return ""; return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }
+function daysSince(iso) { if (!iso) return null; const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso); return Math.floor((Date.now() - d) / 86400000); }
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "x";
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2200); }
+const editable = () => db && !S.readOnly && S.canWrite !== false;
+const dis = () => editable() ? "" : " disabled";
+
+/* ---------- derived ---------- */
+const podOf = id => S.pods.get(id) || { name: id ? "Unknown pod" : "Unassigned", lead: "" };
+const podsSorted = () => [...S.pods.entries()].sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99));
+const drivesSorted = () => [...S.drives.entries()].sort((a, b) => {
+  const ta = a[1].type === "SSD" ? 0 : 1, tb = b[1].type === "SSD" ? 0 : 1;
+  return ta - tb || (a[1].name || "").localeCompare(b[1].name || "", undefined, { numeric: true });
+});
+const foldersOn = id => [...S.folders.entries()].filter(([, f]) => f.drive === id).sort((a, b) => (b[1].size_gb || 0) - (a[1].size_gb || 0));
+const clientName = id => id ? (S.clients.get(id)?.name || id) : "Unassigned";
+function driveInfo(d) {
+  const out = d.status === "Out of service";
+  const measured = !out && typeof d.free_gb === "number" && typeof d.cap_gb === "number";
+  const used = measured ? Math.max(0, d.cap_gb - d.free_gb) : null;
+  const pct = measured && d.cap_gb ? used / d.cap_gb : null;
+  const age = daysSince(d.checked_at);
+  let fresh = "never";
+  if (measured) fresh = d.checked_at ? (age > 7 ? "stale" : "fresh") : "estimate";
+  return { out, measured, used, pct, age, fresh };
+}
+function totals(list) {
+  let cap = 0, used = 0, free = 0, unkCap = 0, n = 0, unm = 0;
+  for (const d of list) { const i = driveInfo(d); if (i.out) continue; n++; if (i.measured) { cap += d.cap_gb; used += i.used; free += d.free_gb; } else { unm++; unkCap += d.cap_gb || 0; } }
+  return { cap, used, free, unkCap, n, unm };
+}
+const attnTests = {
+  unmeasured: d => { const i = driveInfo(d); return !i.out && !i.measured; },
+  full: d => { const i = driveInfo(d); return i.pct != null && i.pct >= 0.85; },
+  stale: d => { const i = driveInfo(d); return i.measured && i.fresh !== "fresh"; },
+  confirm: d => !!d.confirm,
+  wipe: d => d.status === "Upload then wipe",
+};
+const ATTN = [
+  ["full", "crit", "Over 85% full"],
+  ["unmeasured", "warn", "Never measured"],
+  ["stale", "warn", "Reading older than a week, or an estimate"],
+  ["confirm", "acc", "Pod mapping to confirm"],
+  ["wipe", "mut", "Marked upload then wipe"],
+];
+function filteredDrives() {
+  const q = UI.q.trim().toLowerCase();
+  return drivesSorted().filter(([id, d]) => {
+    if (UI.pod !== "all" && (d.pod || "unassigned") !== UI.pod) return false;
+    if (UI.type !== "all" && d.type !== UI.type) return false;
+    if (UI.status !== "all" && (d.status || "Active") !== UI.status) return false;
+    if (UI.flag && !attnTests[UI.flag](d)) return false;
+    if (UI.client && !foldersOn(id).some(([, f]) => (f.client || "") === UI.client)) return false;
+    if (q) {
+      const hay = [d.name, podOf(d.pod).name, podOf(d.pod).lead, d.holder, d.note, ...foldersOn(id).map(([, f]) => f.name + " " + clientName(f.client))].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+/* ---------- render ---------- */
+function bar(t, big) {
+  const all = t.cap + t.unkCap || 1;
+  return `<div class="bar${big ? " big" : ""}" role="img" aria-label="${esc(gb(t.used))} filled, ${esc(gb(t.free))} free${t.unkCap ? ", " + esc(gb(t.unkCap)) + " not measured" : ""}">
+    <span class="u" style="width:${(t.used / all * 100).toFixed(2)}%"></span><span class="f" style="width:${(t.free / all * 100).toFixed(2)}%"></span><span class="x" style="width:${(t.unkCap / all * 100).toFixed(2)}%"></span></div>`;
+}
+function driveBar(d) {
+  const i = driveInfo(d);
+  if (!i.measured) return `<div class="bar"><span class="x" style="width:100%"></span></div>`;
+  const cls = i.pct >= 0.95 ? "hot" : i.pct >= 0.85 ? "warmish" : "";
+  return `<div class="bar" role="img" aria-label="${Math.round(i.pct * 100)}% filled"><span class="u ${cls}" style="width:${(i.pct * 100).toFixed(1)}%"></span><span class="f" style="width:${(100 - i.pct * 100).toFixed(1)}%"></span></div>`;
+}
+function freshPill(d) {
+  const i = driveInfo(d);
+  if (i.out) return `<span class="pill">Out of service</span>`;
+  if (!i.measured) return `<span class="pill warn">Never measured</span>`;
+  if (i.fresh === "estimate") return `<span class="pill warn">Estimate, no date</span>`;
+  if (i.fresh === "stale") return `<span class="pill warn">Checked ${esc(fmtDate(d.checked_at))}</span>`;
+  return `<span class="pill ok">Checked ${esc(fmtDate(d.checked_at))}</span>`;
+}
+function whoLine(d) { const p = podOf(d.pod); const h = d.holder || p.lead; return `${esc(p.name)}${h ? " · " + esc(h) : ""}`; }
+
+function renderDashboard() {
+  const all = [...S.drives.values()];
+  if (!all.length) return `<div class="empty">No drives yet. Drives appear here as soon as they are added.</div>`;
+  const t = totals(all);
+  const ssd = totals(all.filter(d => d.type === "SSD")), mb = totals(all.filter(d => d.type !== "SSD"));
+  const [fv, fu] = tbParts(t.free), [uv, uu] = tbParts(t.used), [cv, cu] = tbParts(t.cap + t.unkCap);
+  const pctFull = t.cap ? Math.round(t.used / t.cap * 100) : 0;
+  const counts = ATTN.map(([k]) => all.filter(attnTests[k]).length);
+  const undecided = [...S.clients.values()].filter(c => (c.rule || "Undecided") === "Undecided").length;
+  const pods = podsSorted().map(([pid, p]) => { const list = all.filter(d => (d.pod || "unassigned") === pid); return [pid, p, list, totals(list)]; }).filter(x => x[2].length);
+  const fd = filteredDrives();
+  const podOpts = `<option value="all">All pods</option>` + podsSorted().map(([pid, p]) => `<option value="${esc(pid)}"${UI.pod === pid ? " selected" : ""}>${esc(p.name)}</option>`).join("");
+  return `
+  <section class="summary">
+    <div class="panel">
+      <div class="figs">
+        <div class="fig"><div class="label">Free</div><div class="v">${esc(fv)}<small>${fu}</small></div><div class="s">${100 - pctFull}% of measured space</div></div>
+        <div class="fig"><div class="label">Filled</div><div class="v">${esc(uv)}<small>${uu}</small></div><div class="s">${pctFull}% full</div></div>
+        <div class="fig"><div class="label">Total</div><div class="v">${esc(cv)}<small>${cu}</small></div><div class="s">${t.n} working drives</div></div>
+      </div>
+      ${bar(t, true)}
+      <div class="legend"><span><i style="background:var(--used)"></i>Filled</span><span><i style="background:var(--free)"></i>Free</span>${t.unm ? `<span><i style="background:var(--unknown)"></i>${t.unm} not measured (${esc(gb(t.unkCap))})</span>` : ""}</div>
+      <div class="split">
+        <div class="splitrow"><b>SSDs</b>${bar(ssd)}<span class="r">${esc(gb(ssd.free))} free of ${esc(gb(ssd.cap))}</span></div>
+        <div class="splitrow"><b>My Books</b>${bar(mb)}<span class="r">${esc(gb(mb.free))} free of ${esc(gb(mb.cap))}</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="sechead" style="margin-bottom:10px"><h2>Needs a look</h2>${UI.flag ? `<button class="btn ghost small" data-act="flag" data-k="">Clear</button>` : ""}</div>
+      <div class="attn">
+        ${ATTN.map(([k, tone, txt], i) => counts[i] ? `<button data-act="flag" data-k="${k}" aria-pressed="${UI.flag === k}"><span><span class="dot ${tone}"></span>${esc(txt)}</span><span class="n">${counts[i]}</span></button>` : "").join("")}
+        ${undecided ? `<button data-act="go-clients"><span><span class="dot acc"></span>Clients with no decision on old footage</span><span class="n">${undecided}</span></button>` : ""}
+        ${counts.every(c => !c) && !undecided ? `<p class="muted small">Nothing needs a look right now.</p>` : ""}
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="sechead"><h2>By pod</h2><span class="small muted">Tap a pod to see its drives</span></div>
+    <div class="pods">
+      ${pods.map(([pid, p, list, pt]) => `<button class="podrow" data-act="pod" data-k="${esc(pid)}" aria-pressed="${UI.pod === pid}">
+        <span class="nm"><b>${esc(p.name)}</b><span>${esc(p.lead || "No lead set")} · ${list.length} drive${list.length === 1 ? "" : "s"}</span></span>
+        ${bar(pt)}
+        <span class="r">${esc(gb(pt.free))} free of ${esc(gb(pt.cap + pt.unkCap))}</span>
+        <span class="r">${pt.cap ? Math.round(pt.used / pt.cap * 100) + "%" : "—"}</span>
+      </button>`).join("")}
+    </div>
+  </section>
+
+  ${renderClientLookup()}
+
+  <section class="block">
+    <div class="sechead"><h2>Drives</h2><span class="small muted">${fd.length} of ${all.length}</span></div>
+    <div class="filters">
+      <select id="f-pod" aria-label="Pod">${podOpts}</select>
+      <select id="f-type" aria-label="Type"><option value="all">SSDs and My Books</option><option value="SSD"${UI.type === "SSD" ? " selected" : ""}>SSDs</option><option value="My Book"${UI.type === "My Book" ? " selected" : ""}>My Books</option></select>
+      <select id="f-status" aria-label="Status"><option value="all">Any status</option>${STATUSES.map(s => `<option${UI.status === s ? " selected" : ""}>${esc(s)}</option>`).join("")}</select>
+      <input id="f-q" type="search" placeholder="Search drive, client or folder" value="${esc(UI.q)}" aria-label="Search">
+      ${UI.flag ? `<span class="chip">${esc(ATTN.find(a => a[0] === UI.flag)[2])} <button class="btn ghost small" data-act="flag" data-k="" aria-label="Clear filter">×</button></span>` : ""}
+      ${UI.pod !== "all" || UI.type !== "all" || UI.status !== "all" || UI.q || UI.flag || UI.client ? `<button class="btn ghost small" data-act="reset">Reset</button>` : ""}
+    </div>
+    ${fd.length ? `<div class="rack">${fd.map(([id, d]) => driveCard(id, d)).join("")}</div>` : `<div class="empty">No drives match these filters.</div>`}
+  </section>`;
+}
+function clientUse(cid) {
+  const rows = new Map();
+  for (const [fid, f] of S.folders) {
+    if ((f.client || "") !== cid || !S.drives.has(f.drive)) continue;
+    const r = rows.get(f.drive) || { gb: 0, n: 0, names: [], unsized: 0 };
+    r.gb += Number(f.size_gb) || 0; r.n++; r.names.push(f.name); if (f.size_gb == null || f.size_gb === "") r.unsized++;
+    rows.set(f.drive, r);
+  }
+  const list = [...rows.entries()].sort((a, b) => b[1].gb - a[1].gb);
+  return { list, total: list.reduce((s, [, r]) => s + r.gb, 0), folders: list.reduce((s, [, r]) => s + r.n, 0), unsized: list.reduce((s, [, r]) => s + r.unsized, 0) };
+}
+function renderClientLookup() {
+  const cl = [...S.clients.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const opts = `<option value="">Pick a client</option>` + cl.map(([cid, c]) => { const u = clientUse(cid); return `<option value="${esc(cid)}"${UI.client === cid ? " selected" : ""}>${esc(c.name)}${u.folders ? " · " + esc(gb(u.total)) : " · nothing listed"}</option>`; }).join("");
+  let body = `<p class="small muted" style="margin:0">Pick a client to see how much space their footage takes and which drives hold it.</p>`;
+  if (UI.client) {
+    const c = S.clients.get(UI.client) || {}, u = clientUse(UI.client);
+    const [tv, tu] = tbParts(u.total), max = Math.max(...u.list.map(([, r]) => r.gb), 1);
+    body = u.list.length ? `<div class="cfig"><div><div class="label">Storage used</div><div class="v">${esc(tv)}<small>${tu}</small></div></div>
+        <div class="small muted">${u.folders} folder${u.folders === 1 ? "" : "s"} on ${u.list.length} drive${u.list.length === 1 ? "" : "s"}${u.unsized ? ` · ${u.unsized} with no size yet` : ""}<br>Old footage: ${esc(c.rule || "Undecided")}</div></div>
+      <div class="pods">${u.list.map(([did, r]) => { const d = S.drives.get(did); return `<button class="podrow crow" data-act="open" data-id="${esc(did)}">
+        <span class="nm"><b>${esc(d.name)}</b><span>${whoLine(d)}</span></span>
+        <span class="small muted ell" title="${esc(r.names.join(", "))}">${esc(r.names.join(", "))}</span>
+        <span class="r num">${esc(gb(r.gb))}</span>
+        <span class="cbar"><i style="width:${(r.gb / max * 100).toFixed(1)}%"></i></span>
+      </button>`; }).join("")}</div>`
+      : `<div class="empty">No folders on any drive are tagged ${esc(c.name || "with this client")} yet.</div>`;
+  }
+  return `<section class="block">
+    <div class="sechead"><h2>Storage by client</h2>${UI.client ? `<span class="small muted">Drives below are filtered to this client</span>` : ""}</div>
+    <div class="panel" style="display:grid;gap:12px">
+      <div class="filters"><select id="f-client" aria-label="Client">${opts}</select>${UI.client ? `<button class="btn ghost small" data-act="client-clear">Clear</button>` : ""}</div>
+      ${body}
+    </div>
+  </section>`;
+}
+function driveCard(id, d) {
+  const i = driveInfo(d);
+  const cls = [...new Set(foldersOn(id).map(([, f]) => clientName(f.client)))];
+  const nF = foldersOn(id).length;
+  const statusPill = d.status && d.status !== "Active" && !i.out ? `<span class="pill ${d.status === "Upload then wipe" ? "crit" : "acc"}">${esc(d.status)}</span>` : "";
+  return `<button class="drive" data-act="open" data-id="${esc(id)}">
+    <div class="hd"><div><div class="tag">${esc(d.name)}</div><div class="who">${whoLine(d)}</div></div><span class="type">${esc(d.type)}</span></div>
+    ${driveBar(d)}
+    <div class="line"><span class="num">${i.measured ? `<b>${esc(gb(d.free_gb))}</b> free of ${esc(gb(d.cap_gb))}` : `${esc(gb(d.cap_gb))} capacity`}</span>${i.pct != null ? `<span class="num muted">${Math.round(i.pct * 100)}%</span>` : ""}</div>
+    <div class="inline">${freshPill(d)}${statusPill}</div>
+    ${cls.length ? `<div class="clients">${cls.slice(0, 5).map(c => `<span class="cl">${esc(c)}</span>`).join("")}${cls.length > 5 ? `<span class="cl">+${cls.length - 5}</span>` : ""}</div>` : `<div class="small muted">${nF ? "" : "No folders listed"}</div>`}
+    ${d.confirm ? `<div class="flag">Confirm: ${esc(d.confirm)}</div>` : ""}
+  </button>`;
+}
+
+function renderClients() {
+  const sizes = {}, drives = {};
+  for (const [, f] of S.folders) { const k = f.client || ""; sizes[k] = (sizes[k] || 0) + (Number(f.size_gb) || 0); (drives[k] ||= new Set()).add(f.drive); }
+  const list = [...S.clients.entries()].sort((a, b) => {
+    const ua = (a[1].rule || "Undecided") === "Undecided" ? 0 : 1, ub = (b[1].rule || "Undecided") === "Undecided" ? 0 : 1;
+    const sa = a[1].state === "Active" ? 1 : 0, sb = b[1].state === "Active" ? 1 : 0;
+    return ua - ub || sa - sb || (sizes[b[0]] || 0) - (sizes[a[0]] || 0);
+  });
+  const unassigned = sizes[""] || 0;
+  const podOpts = sel => `<option value="">No pod</option>` + podsSorted().map(([pid, p]) => `<option value="${esc(pid)}"${sel === pid ? " selected" : ""}>${esc(p.name)}</option>`).join("");
+  return `<section class="block">
+    <div class="sechead"><div><h2>Clients and their old footage</h2><p class="small muted" style="margin:4px 0 0">One decision per client: what happens to footage once a project is delivered. Sizes add up the top-level folders listed on each drive.</p></div>
+      <button class="btn" data-act="add-client"${dis()}>Add client</button></div>
+    ${UI.addingClient ? `<div class="panel"><div class="form">
+      <div class="field"><label class="label" for="nc-name">Client name</label><input id="nc-name" type="text"></div>
+      <div class="field"><label class="label" for="nc-pod">Pod</label><select id="nc-pod">${podOpts("")}</select></div>
+      <div class="field wide inline"><button class="btn primary" data-act="save-client">Add client</button><button class="btn" data-act="cancel-client">Cancel</button></div></div></div>` : ""}
+    <div class="clist">
+    ${list.map(([id, c]) => {
+      const ds = [...(drives[id] || [])].map(x => S.drives.get(x)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const rule = c.rule || "Undecided";
+      return `<div class="crow" data-cid="${esc(id)}">
+        <div class="nm">
+          <input class="cname" data-cf="name" value="${esc(c.name)}" aria-label="Client name"${dis()}>
+          <div class="inline"><select data-cf="pod" aria-label="Pod"${dis()} style="width:auto">${podOpts(c.pod || "")}</select>
+          <select data-cf="state" aria-label="Client status"${dis()} style="width:auto">${CSTATES.map(s => `<option${(c.state || "Active") === s ? " selected" : ""}>${s}</option>`).join("")}</select></div>
+          <label class="small inline"><input type="checkbox" data-cf="ask_cm"${c.ask_cm ? " checked" : ""}${dis()}> Ask the content manager</label>
+        </div>
+        <div><div class="label">On drives</div><div class="num" style="font-size:16px;margin:2px 0 4px">${esc(gb(sizes[id] || 0))}</div>
+          <div class="clients">${ds.length ? ds.map(n => `<span class="cl">${esc(n)}</span>`).join("") : `<span class="small muted">No folders listed</span>`}</div></div>
+        <div class="ctl">
+          <div class="field"><label class="label" for="r-${esc(id)}">After delivery</label>
+            <select id="r-${esc(id)}" data-cf="rule"${dis()}>${RULES.map(r => `<option${rule === r ? " selected" : ""}>${esc(r)}</option>`).join("")}</select></div>
+          <div class="field"><label class="label" for="l-${esc(id)}">Client's upload link</label><input id="l-${esc(id)}" type="url" data-cf="link" placeholder="https:\/\/drive.google.com/…" value="${esc(c.link)}"${dis()}>
+            ${c.link && /^https:\/\//.test(c.link) ? `<a class="small" href="${esc(c.link)}" target="_blank" rel="noopener">Open link</a>` : ""}</div>
+          <div class="field"><label class="label" for="n-${esc(id)}">Note</label><input id="n-${esc(id)}" type="text" data-cf="note" value="${esc(c.note)}" placeholder="e.g. delete 30 days after the video goes live"${dis()}></div>
+        </div>
+      </div>`;
+    }).join("")}
+    </div>
+    ${unassigned ? `<p class="small muted">${esc(gb(unassigned))} sits in folders with no client set. <button class="btn small" data-act="tab" data-k="unassigned">Assign them</button></p>` : ""}
+  </section>`;
+}
+
+function unassignedFolders() {
+  return [...S.folders.entries()].filter(([, f]) => {
+    if (f.client) return false;
+    const d = S.drives.get(f.drive);
+    return d && d.status !== "Out of service";
+  });
+}
+function renderUnassigned() {
+  const all = unassignedFolders();
+  const order = new Map(drivesSorted().map(([id], n) => [id, n]));
+  const onDrives = [...new Set(all.map(([, f]) => f.drive))].sort((a, b) => (order.get(a) ?? 999) - (order.get(b) ?? 999));
+  if (UI.unDrive !== "all" && !onDrives.includes(UI.unDrive)) UI.unDrive = "all";
+  const rows = all.filter(([, f]) => UI.unDrive === "all" || f.drive === UI.unDrive).sort((a, b) => {
+    const bySize = (Number(b[1].size_gb) || 0) - (Number(a[1].size_gb) || 0);
+    if (UI.unSort === "drive") return (order.get(a[1].drive) ?? 999) - (order.get(b[1].drive) ?? 999) || bySize;
+    if (UI.unSort === "name") return (a[1].name || "").localeCompare(b[1].name || "", undefined, { numeric: true });
+    return bySize;
+  });
+  const tot = list => list.reduce((s, [, f]) => s + (Number(f.size_gb) || 0), 0);
+  const clientOpts = `<option value="" selected>Unassigned</option>` + [...S.clients.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([cid, c]) => `<option value="${esc(cid)}">${esc(c.name)}</option>`).join("");
+  const nameOf = id => S.drives.get(id)?.name || id;
+  return `<section class="block">
+    <div class="sechead"><div><h2>Folders with no client</h2><p class="small muted" style="margin:4px 0 0">${all.length ? `${all.length} folder${all.length === 1 ? "" : "s"} on ${onDrives.length} drive${onDrives.length === 1 ? "" : "s"}, ${esc(gb(tot(all)))} in all. ${editable() ? "Pick a client and the folder leaves this list. It saves right away." : "You can see this list but not change it."}` : "Every folder on the working drives has a client."}</p></div></div>
+    ${all.length ? `<div class="inline unbar" style="gap:10px;flex-wrap:wrap;margin:12px 0">
+      <label class="small inline" style="gap:6px">Drive <select data-unf="drive" style="width:auto"><option value="all">All drives</option>${onDrives.map(id => { const n = all.filter(([, f]) => f.drive === id).length; return `<option value="${esc(id)}"${UI.unDrive === id ? " selected" : ""}>${esc(nameOf(id))} (${n})</option>`; }).join("")}</select></label>
+      <label class="small inline" style="gap:6px">Sort <select data-unf="sort" style="width:auto"><option value="size"${UI.unSort === "size" ? " selected" : ""}>Largest first</option><option value="drive"${UI.unSort === "drive" ? " selected" : ""}>By drive</option><option value="name"${UI.unSort === "name" ? " selected" : ""}>By folder name</option></select></label>
+      ${UI.unDrive !== "all" ? `<span class="small muted num">${rows.length} · ${esc(gb(tot(rows)))}</span>` : ""}
+    </div>
+    <div class="tscroll"><table class="ftable untable"><thead><tr><th>Drive</th><th>Folder</th><th class="sz">Size</th><th>Client</th></tr></thead><tbody>
+      ${rows.map(([fid, f]) => `<tr data-fid="${esc(fid)}">
+        <td><button class="btn ghost small" data-act="open" data-id="${esc(f.drive)}" title="Open ${esc(nameOf(f.drive))}">${esc(nameOf(f.drive))}</button></td>
+        <td class="unname">${esc(f.name)}</td>
+        <td class="sz num">${f.size_gb != null && f.size_gb !== "" ? esc(gb(Number(f.size_gb))) : "—"}</td>
+        <td class="impcl"><select data-ff="client" aria-label="Client for ${esc(f.name)}"${dis()}>${clientOpts}</select></td>
+      </tr>`).join("")}
+    </tbody></table></div>` : `<div class="empty">Nothing to sort here right now.</div>`}
+  </section>`;
+}
+
+function folderBlock(id, big) {
+  const d = S.drives.get(id); if (!d) return "";
+  const i = driveInfo(d), fs = foldersOn(id);
+  const fsum = fs.reduce((s, [, f]) => s + (Number(f.size_gb) || 0), 0);
+  const clientOpts = sel => `<option value="">Unassigned</option>` + [...S.clients.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([cid, c]) => `<option value="${esc(cid)}"${sel === cid ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+  return `<div class="sechead"><h3>Top-level folders</h3><span class="inline" style="gap:10px;align-items:baseline;flex-wrap:wrap"><span class="small muted num">${fs.length} · ${esc(gb(fsum))}${i.measured && fsum > i.used * 1.05 ? ` <span class="flag">more than the filled space</span>` : ""}</span>${big ? "" : `<button class="btn small iconbtn" data-act="folders-full" aria-label="Open larger" title="Open larger"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>`}</span></div>
+    ${fs.length ? `<div class="tscroll"><table class="ftable"><thead><tr><th>Folder</th><th>Client</th><th class="sz">Size GB</th><th>Changed</th><th></th></tr></thead><tbody>
+      ${fs.map(([fid, f]) => `<tr data-fid="${esc(fid)}">
+        <td><input data-ff="name" value="${esc(f.name)}" aria-label="Folder name"${dis()}></td>
+        <td><select data-ff="client" aria-label="Client"${dis()}>${clientOpts(f.client || "")}</select>${f.client && f.client_ok === false ? `<span class="flag small" title="Client not confirmed">?</span>` : ""}</td>
+        <td class="sz"><input data-ff="size_gb" type="number" step="0.1" min="0" value="${f.size_gb ?? ""}" aria-label="Size in GB"${dis()}></td>
+        <td class="small muted">${f.modified_at ? esc(fmtDate(f.modified_at)) : f.source === "old-app" ? "old list" : "—"}</td>
+        <td>${UI.confirmDel === fid ? `<span class="confirmrow"><button class="btn danger small" data-act="del-folder" data-id="${esc(fid)}">Remove</button><button class="btn ghost small" data-act="cancel-del">Keep</button></span>` : `<button class="btn ghost small" data-act="ask-del" data-id="${esc(fid)}" aria-label="Remove folder"${dis()}>×</button>`}</td>
+      </tr>`).join("")}
+    </tbody></table></div>` : `<div class="empty">No folders listed for this drive yet.</div>`}
+    ${UI.addingFolder ? `<div class="panel form">
+      <div class="field wide"><label class="label" for="nf-name">Folder name</label><input id="nf-name" type="text" placeholder="e.g. Leap_RB_EP08"></div>
+      <div class="field"><label class="label" for="nf-client">Client</label><select id="nf-client">${clientOpts("")}</select></div>
+      <div class="field"><label class="label" for="nf-size">Size (GB)</label><input id="nf-size" type="number" min="0" step="0.1"></div>
+      <div class="field wide inline"><button class="btn primary" data-act="save-folder">Add folder</button><button class="btn" data-act="cancel-folder">Cancel</button></div>
+    </div>` : `<div><button class="btn" data-act="add-folder"${dis()}>Add folder</button></div>`}`;
+}
+function renderFoldersFull() {
+  const id = UI.drive, d = S.drives.get(id);
+  if (!d) return "";
+  const i = driveInfo(d);
+  return `<div class="scrim" data-act="folders-back"></div>
+  <div class="modal big" role="dialog" aria-modal="true" aria-label="Folders on ${esc(d.name)}">
+    <div class="dhead"><div><div class="tag" style="font-size:20px">${esc(d.name)}</div><div class="who">${whoLine(d)} · <span class="num">${i.measured ? `${esc(gb(d.free_gb))} free of ${esc(gb(d.cap_gb))}` : `not measured · ${esc(gb(d.cap_gb))}`}</span></div></div><button class="btn" data-act="folders-back">Back to drive</button></div>
+    ${folderBlock(id, true)}
+  </div>`;
+}
+
+function renderDrawer() {
+  const id = UI.drive, d = S.drives.get(id);
+  if (!d) return "";
+  const i = driveInfo(d), fs = foldersOn(id);
+  const fsum = fs.reduce((s, [, f]) => s + (Number(f.size_gb) || 0), 0);
+  const by = d.updated_by;
+  const byName = by === "old-app" ? "imported from the old app" : by === "scan" ? "the drive scanner" : by ? (S.names[String(by).toLowerCase()] || String(by).split("@")[0]) : "";
+  return `<div class="scrim" data-act="close"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(d.name)}">
+    <div class="dhead"><div><div class="tag" style="font-size:20px">${esc(d.name)}</div><div class="who">${whoLine(d)} · ${esc(d.type)}</div></div><button class="btn" data-act="close">Close</button></div>
+    ${driveBar(d)}
+    <div class="line"><span class="num">${i.measured ? `<b>${esc(gb(d.free_gb))}</b> free · ${esc(gb(i.used))} filled · ${esc(gb(d.cap_gb))} total` : `Not measured yet · ${esc(gb(d.cap_gb))} total`}</span>${freshPill(d)}</div>
+    ${d.confirm ? `<div class="note"><b>Confirm:</b> ${esc(d.confirm)} ${editable() ? `<button class="btn ghost small" data-act="confirmed">Mark as confirmed</button>` : ""}</div>` : ""}
+    <div class="panel reading">
+      <div class="field"><label class="label" for="rd-free">Free space now (GB)</label><input id="rd-free" type="number" inputmode="decimal" min="0" step="0.1" placeholder="${d.free_gb ?? ""}"${dis()}></div>
+      <button class="btn primary" data-act="reading"${dis()}>Save reading</button>
+    </div>
+    <div class="form">
+      <div class="field"><label class="label" for="d-pod">Pod</label><select id="d-pod" data-df="pod"${dis()}>${podsSorted().map(([pid, p]) => `<option value="${esc(pid)}"${(d.pod || "unassigned") === pid ? " selected" : ""}>${esc(p.name)}${p.lead ? " · " + esc(p.lead) : ""}</option>`).join("")}</select></div>
+      <div class="field"><label class="label" for="d-holder">Held by (if not the pod lead)</label><input id="d-holder" type="text" data-df="holder" value="${esc(d.holder)}"${dis()}></div>
+      <div class="field"><label class="label" for="d-status">Status</label><select id="d-status" data-df="status"${dis()}>${STATUSES.map(s => `<option${(d.status || "Active") === s ? " selected" : ""}>${esc(s)}</option>`).join("")}</select></div>
+      <div class="field"><label class="label" for="d-cap">Usable capacity (GB)</label><input id="d-cap" type="number" min="0" step="1" data-df="cap_gb" value="${d.cap_gb ?? ""}"${dis()}></div>
+      <div class="field wide"><label class="label" for="d-note">Note</label><input id="d-note" type="text" data-df="note" value="${esc(d.note)}"${dis()}></div>
+    </div>
+    ${folderBlock(id, false)}
+    <p class="meta">${byName ? `Last change by ${esc(byName)}${d.updated_at ? " on " + esc(fmtDate(d.updated_at)) : ""}.` : ""}${d.last_scan_at ? ` Last scanned ${esc(fmtWhen(d.last_scan_at))}.` : ""} Folders marked “old list” came from the old app’s sheet and haven’t been checked since.</p>
+  </aside>`;
+}
+
+function renderWeekly() {
+  const list = drivesSorted().filter(([, d]) => d.status !== "Out of service" && (UI.wkPod === "all" || (d.pod || "unassigned") === UI.wkPod));
+  return `<div class="scrim" data-act="close"></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Weekly check">
+    <div class="dhead"><div><h2>Weekly check</h2><p class="small muted" style="margin:4px 0 0">Type each drive's free space in GB. It saves when you leave the box or press Enter, dated today.</p></div><button class="btn" data-act="close">Done</button></div>
+    <div class="filters"><select id="wk-pod" aria-label="Pod"><option value="all">All pods</option>${podsSorted().map(([pid, p]) => `<option value="${esc(pid)}"${UI.wkPod === pid ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
+    <div class="wk">${list.map(([id, d]) => `<div class="wkrow">
+      <span class="tag" style="font-size:14px">${esc(d.name)}</span>
+      <span class="small muted">${whoLine(d)}<br>${d.free_gb != null ? `Last: ${esc(gb(d.free_gb))} free${d.checked_at ? ", " + esc(fmtDate(d.checked_at)) : ", no date"}` : "Never measured"} · ${esc(gb(d.cap_gb))}</span>
+      <input type="number" min="0" step="0.1" inputmode="decimal" data-wk="${esc(id)}" aria-label="Free GB on ${esc(d.name)}" placeholder="free GB"${dis()}>
+      <span class="st small ${UI.wkSaved[id] ? "" : "muted"}" style="color:${UI.wkSaved[id] ? "var(--ok)" : ""}">${UI.wkSaved[id] ? "Saved" : d.checked_at === today() ? "Done today" : ""}</span>
+    </div>`).join("") || `<div class="empty">No drives in this pod.</div>`}</div>
+  </div>`;
+}
+
+/* ---------- scan import (files saved by the Mac drive scanner) ---------- */
+const IMP = { items: [], busy: false, folder: "", ignored: 0 };
+const normName = s => String(s || "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]/g, "");
+function fmtWhen(iso) { if (!iso) return "unknown time"; const d = new Date(iso); return isNaN(d) ? "unknown time" : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+function guessClient(name) {
+  const n = normName(name); let best = "", len = 0;
+  for (const [cid, c] of S.clients) { const cn = normName(c.name); if (cn.length >= 3 && n.startsWith(cn) && cn.length > len) { best = cid; len = cn.length; } }
+  if (best) return best;
+  const first = (String(name).toLowerCase().match(/[a-z0-9]+/) || [""])[0];
+  if (first.length < 3) return "";
+  const hits = [...S.clients].filter(([, c]) => (c.name.toLowerCase().match(/[a-z0-9]+/) || [""])[0] === first);
+  return hits.length === 1 ? hits[0][0] : "";
+}
+function parseScan(text, fname) {
+  let s; try { s = JSON.parse(text); } catch { return { fname, err: "This file couldn't be read as a scan file." }; }
+  if (!s || s.kind !== "yt4b-storage-scan" || typeof s.volume?.name !== "string") return { fname, err: "This file wasn't made by the drive scanner." };
+  const num = v => typeof v === "number" && isFinite(v) && v >= 0 ? v : null;
+  const iso = v => typeof v === "string" && !isNaN(Date.parse(v)) ? v : null;
+  const folders = (Array.isArray(s.folders) ? s.folders : []).filter(f => f && typeof f.name === "string" && f.name.trim()).slice(0, 500)
+    .map(f => ({ name: f.name.trim().slice(0, 200), size_gb: num(f.size_gb), modified_at: iso(f.modified_at) }));
+  const id = typeof s.drive_id === "string" && /^(ssd|mybook)-\d{2}$/.test(s.drive_id) ? s.drive_id : "";
+  const at = iso(s.scanned_at);
+  const scan = { vol: s.volume.name.slice(0, 80), id, at, date: typeof s.scanned_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.scanned_date) ? s.scanned_date : (at || nowIso()).slice(0, 10),
+    computer: typeof s.computer === "string" ? s.computer.slice(0, 60) : "", total: num(s.total_gb), free: num(s.free_gb), loose: num(s.loose_files_gb) || 0,
+    complete: s.complete !== false, unreadable: num(s.unreadable_folders) || 0, errors: (Array.isArray(s.errors) ? s.errors : []).filter(x => typeof x === "string").slice(0, 5).map(x => x.slice(0, 200)), folders };
+  return { fname, scan, map: S.drives.has(id) && S.drives.get(id).status !== "Out of service" ? id : "" };
+}
+const readText = f => f.text ? f.text() : new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsText(f); });
+async function readImportFiles(files, folder) {
+  let list = [...files];
+  if (folder) {
+    IMP.folder = folder;
+    const keep = list.filter(f => /\.json$/i.test(f.name) && !f.name.startsWith("."));
+    IMP.ignored += list.length - keep.length; list = keep;
+  }
+  for (const f of list) {
+    if (f.size > 2e6) { if (folder) IMP.ignored++; else IMP.items.push({ fname: f.name, err: "This file is too large to be a scan file." }); continue; }
+    let text = ""; try { text = await readText(f); } catch { if (folder) IMP.ignored++; else IMP.items.push({ fname: f.name, err: "This file couldn't be opened." }); continue; }
+    const it = parseScan(text, f.name);
+    if (!it.scan && folder) { IMP.ignored++; continue; }
+    if (it.scan && IMP.items.some(x => x.scan && x.scan.vol === it.scan.vol && x.scan.at === it.scan.at)) continue;
+    IMP.items.push(it);
+  }
+  const rank = it => !it.scan ? 3 : it.map ? 0 : 1;
+  IMP.items.sort((a, b) => rank(a) - rank(b) || (S.drives.get(a.map)?.name || a.scan?.vol || "").localeCompare(S.drives.get(b.map)?.name || b.scan?.vol || "", undefined, { numeric: true }) || Date.parse(b.scan?.at || 0) - Date.parse(a.scan?.at || 0));
+  renderLayer();
+}
+async function filesFromDrop(dt) {
+  const entries = [...(dt.items || [])].map(i => i.webkitGetAsEntry ? i.webkitGetAsEntry() : null).filter(Boolean);
+  if (!entries.some(e => e.isDirectory)) return { files: [...dt.files], folder: "" };
+  const out = [];
+  const walk = async (entry, depth) => {
+    if (entry.isFile) { out.push(await new Promise((res, rej) => entry.file(res, rej))); return; }
+    if (!entry.isDirectory || depth > 3) return;
+    const reader = entry.createReader();
+    for (;;) { const batch = await new Promise((res, rej) => reader.readEntries(res, rej)); if (!batch.length) break; for (const e of batch) await walk(e, depth + 1); }
+  };
+  for (const e of entries) { try { await walk(e, 0); } catch {} }
+  return { files: out, folder: entries.filter(e => e.isDirectory).map(e => e.name).join(", ") };
+}
+function planImport(it) {
+  if (!it.scan || !it.map) return null;
+  const s = it.scan, d = S.drives.get(it.map); if (!d) return null;
+  const p = { drive: it.map, d, skip: "", rows: [], gone: [] };
+  const t = Date.parse(s.at || 0);
+  const idx = IMP.items.indexOf(it);
+  if (IMP.items.some((o, j) => o !== it && o.scan && o.map === it.map && (Date.parse(o.scan.at || 0) > t || (Date.parse(o.scan.at || 0) === t && j > idx)))) { p.skip = "A newer scan of this drive is in this batch, so this one is left out."; p.older = true; }
+  else if (d.last_scan_at && Date.parse(d.last_scan_at) > t) p.skip = `The tracker already has a newer scan of this drive (${fmtWhen(d.last_scan_at)}), so this one is left out.`;
+  else if (!s.complete) p.skip = "This scan didn't finish, so it can't be imported. Plug the drive in again to rescan it.";
+  else if (s.free == null) p.skip = "This scan has no free-space reading.";
+  const have = foldersOn(it.map), byName = new Map(have.map(([fid, f]) => [String(f.name).trim().toLowerCase(), [fid, f]]));
+  const seen = new Set();
+  s.folders.forEach((f, n) => {
+    const ex = byName.get(f.name.toLowerCase());
+    const pick = it.pick && Object.prototype.hasOwnProperty.call(it.pick, n) ? it.pick[n] : undefined;
+    let r;
+    if (ex) { seen.add(ex[0]); r = { name: f.name, existingId: ex[0], client: ex[1].client || "", was: ex[1].client || "", guessed: false, before: ex[1].size_gb, after: f.size_gb, mod: f.modified_at }; }
+    else { const c = guessClient(f.name); r = { name: f.name, existingId: "", client: c, was: "", guessed: !!c, before: null, after: f.size_gb, mod: f.modified_at }; }
+    if (pick !== undefined && (pick === "" || S.clients.has(pick))) { r.client = pick; r.guessed = false; r.picked = true; }
+    r.n = n; p.rows.push(r);
+  });
+  p.gone = have.filter(([fid]) => !seen.has(fid));
+  return p;
+}
+function renderImport() {
+  const driveOpts = sel => `<option value="">Don't import this one</option>` + drivesSorted().filter(([, d]) => d.status !== "Out of service").map(([id, d]) => `<option value="${esc(id)}"${sel === id ? " selected" : ""}>${esc(d.name)} · ${esc(podOf(d.pod).name)}</option>`).join("");
+  const clList = [...S.clients.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const clOpts = sel => `<option value="">Unassigned</option>` + clList.map(([cid, c]) => `<option value="${esc(cid)}"${sel === cid ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+  const clDis = IMP.busy || !editable() ? " disabled" : "";
+  let ready = 0;
+  const cards = IMP.items.map((it, i) => {
+    const head = `<div class="dhead"><div><span class="tag">${esc(it.scan ? it.scan.vol : it.fname)}</span>${it.scan ? `<div class="small muted">Scanned ${esc(fmtWhen(it.scan.at))}${it.scan.computer ? " on " + esc(it.scan.computer) : ""}</div>` : ""}</div><button class="btn ghost small" data-act="imp-remove" data-i="${i}" aria-label="Take this file out"${IMP.busy ? " disabled" : ""}>×</button></div>`;
+    if (!it.scan) return `<div class="panel imp">${head}<div class="note">${esc(it.err)}</div></div>`;
+    const s = it.scan, p = planImport(it);
+    if (p && !p.skip) ready++;
+    if (p && p.older) return `<div class="panel imp" style="padding:10px 14px"><div class="line"><span><b>${esc(p.d.name)}</b> <span class="muted">· older scan from ${esc(fmtWhen(s.at))}, the newest one is used</span></span><button class="btn ghost small" data-act="imp-remove" data-i="${i}" aria-label="Take this file out"${IMP.busy ? " disabled" : ""}>×</button></div></div>`;
+    const mapNote = !it.map && s.id && !S.drives.has(s.id) ? `The drive's name points to a drive the tracker doesn't have. Pick it below or add it first.` : !it.map ? `This drive's name doesn't match a drive in the tracker. Pick which drive it is, or leave it out. Renaming the drive to its tracker name (for example “SSD 07”) avoids this next time.` : "";
+    let body = "";
+    if (p) {
+      const capChange = s.total && p.d.cap_gb && Math.abs(s.total - p.d.cap_gb) / p.d.cap_gb > 0.01;
+      body = `${p.skip ? `<div class="note">${esc(p.skip)}</div>` : ""}
+      <div class="line"><span>Free space</span><span class="num">${esc(gb(p.d.free_gb))} → <b>${esc(gb(s.free))}</b></span></div>
+      ${capChange || (!p.d.cap_gb && s.total) ? `<div class="line"><span>Capacity</span><span class="num">${esc(gb(p.d.cap_gb))} → <b>${esc(gb(Math.round(s.total)))}</b></span></div>` : ""}
+      ${p.rows.length ? `<div class="tscroll"><table class="ftable"><thead><tr><th>Folder</th><th>Client</th><th class="sz">Before</th><th class="sz">Now</th><th></th></tr></thead><tbody>
+        ${p.rows.map(r => `<tr><td>${esc(r.name)}</td><td class="impcl"><select data-imp-cl="${i}" data-fi="${r.n}" aria-label="Client for ${esc(r.name)}"${clDis}>${clOpts(r.client)}</select>${r.guessed ? `<span class="flag small">guess</span>` : ""}</td>
+          <td class="sz num muted">${r.existingId ? esc(gb(r.before)) : ""}</td><td class="sz num">${esc(gb(r.after))}</td><td>${r.existingId ? "" : `<span class="pill acc">New</span>`}</td></tr>`).join("")}
+      </tbody></table></div>` : `<p class="small muted" style="margin:0">No top-level folders on this drive.</p>`}
+      ${p.gone.length && !p.skip ? `<div class="panel" style="padding:10px 12px"><span class="small">Not on the drive any more, so ${p.gone.length === 1 ? "this comes" : "these " + p.gone.length + " come"} off its list: ${esc(p.gone.map(([, f]) => f.name).join(", "))}</span></div>` : ""}
+      ${s.loose >= 1 ? `<p class="small muted" style="margin:0">${esc(gb(s.loose))} sits in loose files at the top of the drive, outside any folder.</p>` : ""}
+      ${s.unreadable ? `<p class="small muted" style="margin:0">${s.unreadable} folder${s.unreadable === 1 ? " had parts" : "s had parts"} the scanner couldn't read, so ${s.unreadable === 1 ? "its size" : "their sizes"} may be low.</p>` : ""}`;
+    } else if (!s.complete) body = `<div class="note">This scan didn't finish${s.errors.length ? ": " + esc(s.errors[0]) : "."}</div>`;
+    return `<div class="panel imp">${head}
+      ${mapNote ? `<p class="small" style="margin:0">${esc(mapNote)}</p>` : ""}
+      <div class="field"><label class="label" for="imp-map-${i}">Tracker drive</label><select id="imp-map-${i}" data-imp-map="${i}"${IMP.busy ? " disabled" : ""}>${driveOpts(it.map)}</select></div>
+      ${s.errors.length && s.complete ? `<div class="note">${esc(s.errors.join(" "))}</div>` : ""}
+      ${body}</div>`;
+  }).join("");
+  return `<div class="scrim" data-act="close"></div>
+  <div class="modal big" role="dialog" aria-modal="true" aria-label="Import drive scans">
+    <div class="dhead"><div><h2>Import drive scans</h2><p class="small muted" style="margin:4px 0 0">The Mac scanner saves each day's scans in a dated folder inside StorageScans. Pick or drop that day's folder here, check the changes, then apply. Each drive's folder list becomes what's on the drive now; folder names that match keep their client. You can pick a client next to any folder, or leave it blank. Nothing changes until you press Apply.</p></div><button class="btn" data-act="close">Close</button></div>
+    <div class="drops"><label class="drop" id="imp-drop"><input type="file" id="imp-dir" webkitdirectory multiple hidden${IMP.busy || !editable() ? " disabled" : ""}><b>Choose a day's folder</b><span class="small muted">or drop the folder here, for example 2026-12-10</span></label>
+    <label class="drop"><input type="file" id="imp-file" accept=".json,application/json" multiple hidden${IMP.busy || !editable() ? " disabled" : ""}><b>Choose scan files</b><span class="small muted">one or more single files</span></label></div>
+    ${IMP.folder || IMP.ignored ? `<p class="small muted" style="margin:0">${IMP.folder ? `Read from ${esc(IMP.folder)}: ${IMP.items.filter(x => x.scan).length} scan file${IMP.items.filter(x => x.scan).length === 1 ? "" : "s"}` : ""}${IMP.ignored ? `${IMP.folder ? ", " : ""}${IMP.ignored} other file${IMP.ignored === 1 ? "" : "s"} skipped` : ""}.</p>` : ""}
+    ${cards || ""}
+    ${IMP.items.length ? `<div class="inline" style="justify-content:flex-end">
+      <span class="small muted">${ready ? `${ready} drive${ready === 1 ? "" : "s"} ready to update` : "Nothing ready to apply yet"}</span>
+      <button class="btn" data-act="imp-clear"${IMP.busy ? " disabled" : ""}>Clear list</button>
+      <button class="btn primary" data-act="imp-apply"${ready && !IMP.busy && editable() ? "" : " disabled"}>${IMP.busy ? "Applying…" : "Apply to tracker"}</button></div>` : ""}
+  </div>`;
+}
+async function applyImport() {
+  IMP.busy = true; renderLayer();
+  const used = new Set(); let drives = 0, upd = 0, added = 0, removed = 0, failed = 0;
+  for (const it of IMP.items) {
+    const p = planImport(it); if (!p || p.skip) continue;
+    const s = it.scan;
+    const body = { free_gb: s.free, checked_at: s.date, estimate: false, last_scan_at: s.at || nowIso(), updated_by: "scan" };
+    if (s.total) body.cap_gb = Math.round(s.total);
+    const ops = [{ col: "drives", id: p.drive, mode: "update", data: body }], kinds = ["drive"];
+    for (const r of p.rows) {
+      if (r.existingId) { const up = { size_gb: r.after, modified_at: r.mod, seen_at: s.date, source: "scan" }; if (r.picked && r.client !== r.was) { up.client = r.client; up.client_ok = true; } ops.push({ col: "folders", id: r.existingId, mode: "update", data: up }); kinds.push("upd"); continue; }
+      let fid = p.drive + "--" + slug(r.name); while (S.folders.has(fid) || used.has(fid)) fid += "-2"; used.add(fid);
+      ops.push({ col: "folders", id: fid, mode: "set", data: { drive: p.drive, name: r.name, client: r.client, client_ok: !!r.picked || !r.client, size_gb: r.after, modified_at: r.mod, source: "scan", seen_at: s.date } }); kinds.push("add");
+    }
+    if (s.complete) for (const [fid] of p.gone) { ops.push({ col: "folders", id: fid, mode: "delete", data: {} }); kinds.push("del"); }
+    if (!editable()) { failed += ops.length; continue; }
+    const res = await sendOps(ops);
+    const bad = new Set(res.failed.map(f => f.i));
+    kinds.forEach((k, n) => { if (bad.has(n)) failed++; else if (k === "drive") drives++; else if (k === "upd") upd++; else if (k === "add") added++; else removed++; });
+  }
+  IMP.busy = false;
+  if (!failed) { IMP.items = []; IMP.folder = ""; IMP.ignored = 0; UI.importing = false; }
+  renderLayer();
+  toast(`${drives} drive${drives === 1 ? "" : "s"} updated: ${upd} folders refreshed, ${added} added${removed ? ", " + removed + " removed" : ""}${failed ? `. ${failed} change${failed === 1 ? "" : "s"} didn't save, try again` : ""}`);
+}
+
+function render() {
+  $("#tab-dashboard").setAttribute("aria-current", UI.view === "dashboard" ? "page" : "false");
+  $("#tab-clients").setAttribute("aria-current", UI.view === "clients" ? "page" : "false");
+  $("#tab-unassigned").setAttribute("aria-current", UI.view === "unassigned" ? "page" : "false");
+  const loaded = S.got.drives && S.got.pods;
+  const main = $("#main");
+  const active = document.activeElement;
+  const keepMain = active && main.contains(active) && active.matches("input[type=text], input[type=url], input:not([type]), input[type=number], input[type=search]") && active.id !== "f-q";
+  if (!keepMain) {
+    const sx = window.scrollY;
+    main.innerHTML = !db ? main.innerHTML : !loaded ? `<div class="empty">Loading your drives. They appear here once the sheet answers.</div>` : UI.view === "clients" ? renderClients() : UI.view === "unassigned" ? renderUnassigned() : renderDashboard();
+    if (active && active.id === "f-q") { const q = $("#f-q"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+    window.scrollTo(0, sx);
+  }
+  renderLayer();
+}
+function renderLayer() {
+  const layer = $("#layer"); const a = document.activeElement;
+  if (a && layer.contains(a) && a.matches("input, select")) return; // don't wipe what someone is typing
+  const key = UI.weekly ? "weekly" : UI.importing ? "import" : UI.drive ? (UI.foldersFull ? "full" : "drawer") : "";
+  const sameKey = layer.dataset.k === key;
+  const sc = layer.querySelector(".drawer, .modal")?.scrollTop || 0;
+  layer.innerHTML = key === "weekly" ? renderWeekly() : key === "import" ? renderImport() : key === "full" ? renderFoldersFull() : key === "drawer" ? renderDrawer() : "";
+  layer.dataset.k = key;
+  const p = layer.querySelector(".drawer, .modal"); if (p) p.scrollTop = sameKey ? sc : key === "drawer" ? UI.drawerSc : 0;
+  document.body.style.overflow = UI.weekly || UI.drive || UI.importing ? "hidden" : "";
+}
+
+/* ---------- writes ---------- */
+const RO_MSG = "You can view this page but not change it. Editors sign in with the editor password; ask Karan to add you to the Editors list.";
+/* storage.ytforbrands.com: the page talks to the Google Sheet through the Apps Script web app. */
+const API_URL = window.STORAGE_API_URL || "https://script.google.com/macros/s/AKfycbzcg3ZLvX_a2et2i0bF0w_gjOiQUrAz1oIfJeOIOvAt1G_jfqq1SnuE4QRvc01N4ggr-g/exec";
+const TOK_KEY = "yt4bStorageToken";
+const store = { get() { try { return localStorage.getItem(TOK_KEY) || ""; } catch { return ""; } }, set(v) { try { v ? localStorage.setItem(TOK_KEY, v) : localStorage.removeItem(TOK_KEY); } catch {} } };
+let token = store.get();
+async function api(body) {
+  let r;
+  try { r = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), redirect: "follow" }); }
+  catch { throw new Error("Couldn't reach the sheet. Check your internet and try again."); }
+  if (!r.ok) throw new Error("The sheet answered with an error (" + r.status + ").");
+  let j; try { j = await r.json(); } catch { throw new Error("The sheet's answer couldn't be read."); }
+  return j;
+}
+async function run(fn, ...args) {
+  const j = await api({ action: fn, token, ops: fn === "applyOps" ? args[0] : undefined });
+  if (!j || !j.ok) {
+    if (j && j.error === "signed_out") { signOut("You were signed out. Sign in again."); throw new Error("signed_out"); }
+    throw new Error((j && j.error) || "Unknown error");
+  }
+  if (j.result == null) throw new Error("The sheet answered with no data (" + fn + ").");
+  return j.result;
+}
+function signOut(msg) {
+  token = ""; store.set(""); db = null; S.readOnly = false; S.canWrite = null;
+  clearInterval(start.iv); UI.drive = null; UI.weekly = false; UI.importing = false; renderLayer();
+  showBanner(""); $("#whoami").textContent = ""; $("#signout").hidden = true; document.body.classList.add("out");
+  showSignIn(msg || "");
+}
+function showSignIn(msg) {
+  document.body.classList.add("out");
+  let last = ""; try { last = localStorage.getItem("yt4bStorageEmail") || ""; } catch {}
+  $("#main").innerHTML = `<form class="panel signin" id="signin" autocomplete="on">
+    <div><h2>Sign in</h2><p class="small muted" style="margin:4px 0 0">Use your @ytforbrands.com email. Ask Saajid for the password if you don't have it.</p></div>
+    <div class="field"><label class="label" for="si-email">Work email</label><input id="si-email" name="email" type="email" autocomplete="username" required placeholder="name@ytforbrands.com" value="${esc(last)}"></div>
+    <div class="field"><label class="label" for="si-pw">Password</label><input id="si-pw" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="err" id="si-err">${esc(msg)}</div>
+    <button class="btn primary" type="submit" id="si-go">Sign in</button>
+  </form>`;
+  ($("#si-email").value ? $("#si-pw") : $("#si-email")).focus();
+}
+document.addEventListener("submit", async e => {
+  if (e.target.id !== "signin") return;
+  e.preventDefault();
+  const email = $("#si-email").value.trim().toLowerCase(), pw = $("#si-pw").value, btn = $("#si-go"), err = $("#si-err");
+  if (!/@ytforbrands\.com$/.test(email)) { err.textContent = "Use your @ytforbrands.com email."; return; }
+  btn.disabled = true; btn.textContent = "Signing in…"; err.textContent = "";
+  try {
+    const j = await api({ action: "login", email, password: pw });
+    if (!j.ok) throw new Error(j.error || "Couldn't sign in.");
+    token = j.result.token; store.set(token); try { localStorage.setItem("yt4bStorageEmail", email); } catch {}
+    $("#main").innerHTML = `<div class="empty">Loading your drives. They appear here once the sheet answers.</div>`;
+    boot();
+  } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = "Sign in"; $("#si-pw").select(); }
+});
+function fail(msg) {
+  if (msg === "signed_out") return;
+  showBanner("");
+  $("#main").innerHTML = `<div class="empty">The drive list couldn't be loaded. Reload the page to try again. If it keeps happening, send Karan this message:<br><span class="small muted">${esc(msg)}</span></div>`;
+}
+window.addEventListener("error", e => { if (!db) fail(String((e && e.message) || "Unknown error")); });
+window.addEventListener("unhandledrejection", e => { if (!db) fail(String((e && e.reason && e.reason.message) || (e && e.reason) || "Unknown error")); });
+function load(data) {
+  for (const col of ["pods", "clients", "drives", "folders"]) {
+    const m = S[col]; m.clear();
+    for (const [id, d] of Object.entries((data && data[col]) || {})) m.set(id, d);
+    S.got[col] = true;
+  }
+  db = db || {};
+}
+function refreshView() {
+  const a = document.activeElement;
+  if (a && a !== document.body && a.matches("input[type=text], input[type=url], input[type=number], input:not([type])")) { render.pending = true; renderLayer(); }
+  else render();
+}
+let sending = Promise.resolve(), inFlight = 0;
+function sendOps(ops) {
+  inFlight++;
+  const p = sending.then(async () => {
+    try {
+      const r = await run("applyOps", ops);
+      if (r && r.data) { load(r.data); refreshView(); }
+      return { ok: (r && r.ok) || 0, failed: (r && r.failed) || [] };
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      if (/read_only/.test(msg)) { S.readOnly = true; showBanner(RO_MSG); render(); }
+      else toast("Couldn't save that. Try again.");
+      return { ok: 0, failed: ops.map((_, i) => ({ i, error: msg })) };
+    } finally { inFlight--; }
+  });
+  sending = p.catch(() => {});
+  return p;
+}
+function write(col, id, data, mode = "update") {
+  if (!editable()) { toast("You can view this page but not change it."); return Promise.resolve(false); }
+  return sendOps([{ col, id, mode, data: mode === "delete" ? {} : { ...data } }]).then(r => {
+    if (r.failed.length && r.failed[0].error === "not_found") toast("That item was removed by someone else. The page now shows the latest list.");
+    return !r.failed.length;
+  });
+}
+function showBanner(t) { const b = $("#banner"); b.textContent = t; b.hidden = !t; }
+async function saveReading(id, val) {
+  const v = parseFloat(val); const d = S.drives.get(id);
+  if (isNaN(v) || v < 0) { toast("Enter free space in GB, for example 312."); return false; }
+  if (d?.cap_gb && v > d.cap_gb) { toast(`That's more than ${d.name}'s ${gb(d.cap_gb)} capacity.`); return false; }
+  const ok = await write("drives", id, { free_gb: v, checked_at: today(), estimate: false });
+  if (ok) toast(`${d?.name || "Drive"}: ${gb(v)} free, saved`);
+  return ok;
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-act]"); if (!t) return;
+  const act = t.dataset.act;
+  if (act === "signout") { signOut(""); return; }
+  if (act === "open") { UI.drive = t.dataset.id; UI.foldersFull = false; UI.drawerSc = 0; UI.addingFolder = false; UI.confirmDel = null; renderLayer(); setTimeout(() => $("#rd-free")?.focus(), 30); }
+  else if (act === "folders-full") { UI.drawerSc = $(".drawer")?.scrollTop || 0; UI.foldersFull = true; UI.confirmDel = null; renderLayer(); }
+  else if (act === "folders-back") { UI.foldersFull = false; UI.confirmDel = null; renderLayer(); }
+  else if (act === "close") { if (IMP.busy) return; UI.drive = null; UI.foldersFull = false; UI.weekly = false; UI.importing = false; UI.wkSaved = {}; renderLayer(); }
+  else if (act === "import") { UI.importing = true; UI.drive = null; UI.weekly = false; UI.foldersFull = false; renderLayer(); }
+  else if (act === "imp-remove") { IMP.items.splice(Number(t.dataset.i), 1); renderLayer(); }
+  else if (act === "imp-clear") { IMP.items = []; IMP.folder = ""; IMP.ignored = 0; renderLayer(); }
+  else if (act === "imp-apply") { if (!IMP.busy) applyImport(); }
+  else if (act === "weekly") { UI.weekly = true; UI.importing = false; UI.drive = null; UI.foldersFull = false; renderLayer(); }
+  else if (act === "flag") { UI.flag = t.dataset.k || null; if (UI.flag) { UI.pod = "all"; } render(); if (UI.flag) document.querySelector(".rack, .block:last-child")?.scrollIntoView({ block: "start", behavior: "smooth" }); }
+  else if (act === "pod") { UI.pod = UI.pod === t.dataset.k ? "all" : t.dataset.k; render(); }
+  else if (act === "reset") { UI.pod = "all"; UI.type = "all"; UI.status = "all"; UI.q = ""; UI.flag = null; UI.client = ""; render(); }
+  else if (act === "client-clear") { UI.client = ""; render(); }
+  else if (act === "go-clients" || act === "tab") { const v = act === "tab" ? t.dataset.k : "clients"; if (UI.view !== v) { UI.view = v === "clients" || v === "unassigned" ? v : "dashboard"; UI.addingClient = false; render(); window.scrollTo(0, 0); } }
+  else if (act === "reading") { const inp = $("#rd-free"); if (await saveReading(UI.drive, inp.value)) inp.value = ""; }
+  else if (act === "confirmed") { write("drives", UI.drive, { confirm: "" }); }
+  else if (act === "add-folder") { UI.addingFolder = true; renderLayer(); $("#nf-name")?.focus(); }
+  else if (act === "cancel-folder") { UI.addingFolder = false; renderLayer(); }
+  else if (act === "save-folder") {
+    const name = $("#nf-name").value.trim(); if (!name) { toast("Give the folder a name."); return; }
+    const size = parseFloat($("#nf-size").value); const client = $("#nf-client").value;
+    let fid = UI.drive + "--" + slug(name); if (S.folders.has(fid)) fid += "-" + Math.random().toString(36).slice(2, 6);
+    const ok = await write("folders", fid, { drive: UI.drive, name, client, client_ok: true, size_gb: isNaN(size) ? null : size, modified_at: null, source: "manual", seen_at: today() }, "set");
+    if (ok) { UI.addingFolder = false; document.activeElement?.blur(); renderLayer(); toast("Folder added"); }
+  }
+  else if (act === "ask-del") { UI.confirmDel = t.dataset.id; renderLayer(); }
+  else if (act === "cancel-del") { UI.confirmDel = null; renderLayer(); }
+  else if (act === "del-folder") { UI.confirmDel = null; await write("folders", t.dataset.id, {}, "delete"); toast("Folder removed from the list"); }
+  else if (act === "add-client") { UI.addingClient = true; render(); $("#nc-name")?.focus(); }
+  else if (act === "cancel-client") { UI.addingClient = false; render(); }
+  else if (act === "save-client") {
+    const name = $("#nc-name").value.trim(); if (!name) { toast("Give the client a name."); return; }
+    let cid = slug(name); if (S.clients.has(cid)) cid += "-" + Math.random().toString(36).slice(2, 5);
+    const ok = await write("clients", cid, { name, pod: $("#nc-pod").value, state: "Active", rule: "Undecided", link: "", note: "", ask_cm: false }, "set");
+    if (ok) { UI.addingClient = false; document.activeElement?.blur(); render(); toast("Client added"); }
+  }
+});
+document.addEventListener("change", e => {
+  const el = e.target;
+  if (el.id === "imp-file" || el.id === "imp-dir") { const fl = [...el.files]; const folder = el.id === "imp-dir" ? ((fl[0]?.webkitRelativePath || "").split("/")[0] || "the folder") : ""; el.value = ""; el.blur(); readImportFiles(fl, folder); return; }
+  if (el.dataset.impCl != null) { const it = IMP.items[Number(el.dataset.impCl)]; if (it) { it.pick = it.pick || {}; it.pick[Number(el.dataset.fi)] = el.value; } el.blur(); renderLayer(); return; }
+  if (el.dataset.unf) { if (el.dataset.unf === "drive") UI.unDrive = el.value; else UI.unSort = el.value; el.blur(); render(); return; }
+  if (el.dataset.impMap != null) { const it = IMP.items[Number(el.dataset.impMap)]; if (it) it.map = el.value; el.blur(); renderLayer(); return; }
+  if (el.id === "f-pod") { UI.pod = el.value; render(); return; }
+  if (el.id === "f-client") { UI.client = el.value; render(); return; }
+  if (el.id === "f-type") { UI.type = el.value; render(); return; }
+  if (el.id === "f-status") { UI.status = el.value; render(); return; }
+  if (el.id === "wk-pod") { UI.wkPod = el.value; renderLayer(); return; }
+  if (el.dataset.wk) { const id = el.dataset.wk; if (el.value === "") return; saveReading(id, el.value).then(ok => { if (ok) { UI.wkSaved[id] = true; el.value = ""; el.blur(); renderLayer(); } }); return; }
+  if (el.dataset.df) {
+    const k = el.dataset.df; let v = el.value;
+    if (k === "cap_gb") { v = parseFloat(v); if (isNaN(v) || v <= 0) { toast("Enter capacity in GB."); return; } }
+    write("drives", UI.drive, { [k]: k === "pod" && v === "unassigned" ? "unassigned" : v }).then(ok => ok && (el.blur(), toast("Saved")));
+    return;
+  }
+  if (el.dataset.ff) {
+    const fid = el.closest("[data-fid]").dataset.fid, k = el.dataset.ff; let v = el.value;
+    if (k === "size_gb") { v = v === "" ? null : parseFloat(v); if (v != null && isNaN(v)) return; }
+    if (k === "name" && !v.trim()) { toast("A folder needs a name."); return; }
+    const body = { [k]: v }; if (k === "client") body.client_ok = true;
+    write("folders", fid, body).then(ok => ok && (el.blur(), toast("Saved")));
+    return;
+  }
+  if (el.dataset.cf) {
+    const cid = el.closest("[data-cid]").dataset.cid, k = el.dataset.cf;
+    const v = el.type === "checkbox" ? el.checked : el.value.trim();
+    if (k === "name" && !v) { toast("A client needs a name."); return; }
+    if (k === "link" && v && !/^https:\/\//.test(v)) { toast("Paste a full link that starts with https:\/\/"); return; }
+    write("clients", cid, { [k]: v }).then(ok => ok && (el.blur(), toast("Saved")));
+  }
+});
+document.addEventListener("dragover", e => { if (!UI.importing) return; e.preventDefault(); $("#imp-drop")?.classList.add("over"); });
+document.addEventListener("dragleave", e => { if (UI.importing && !e.relatedTarget) $("#imp-drop")?.classList.remove("over"); });
+document.addEventListener("drop", e => { if (!UI.importing) return; e.preventDefault(); $("#imp-drop")?.classList.remove("over"); if (IMP.busy || !editable() || !e.dataTransfer) return; filesFromDrop(e.dataTransfer).then(r => r.files.length && readImportFiles(r.files, r.folder)); });
+document.addEventListener("input", e => { if (e.target.id === "f-q") { UI.q = e.target.value; clearTimeout(render.t); render.t = setTimeout(render, 120); } });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && UI.importing && !IMP.busy) { UI.importing = false; renderLayer(); return; }
+  if (e.key === "Escape" && (UI.drive || UI.weekly)) { if (UI.confirmDel) { UI.confirmDel = null; renderLayer(); return; } if (UI.foldersFull) { UI.foldersFull = false; renderLayer(); return; } UI.drive = null; UI.weekly = false; renderLayer(); }
+  if (e.key === "Enter" && e.target.matches("input") && !e.target.matches("[type=search]")) {
+    if (e.target.id === "rd-free") { $("[data-act=reading]")?.click(); return; }
+    if (e.target.id === "nf-name" || e.target.id === "nf-size") { $("[data-act=save-folder]")?.click(); return; }
+    if (e.target.id === "nc-name") { $("[data-act=save-client]")?.click(); return; }
+    e.target.blur();
+  }
+});
+document.addEventListener("focusout", () => setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) { if (render.pending) { render.pending = false; render(); } } }, 0));
+
+/* ---------- boot ---------- */
+async function poll() {
+  if (document.visibilityState !== "visible" || IMP.busy || inFlight || !db) return;
+  try { const r = await run("getData"); if (inFlight || IMP.busy) return; S.names = r.names || S.names; load(r.data); refreshView(); } catch {}
+}
+async function boot() {
+  render();
+  if (!token) { showSignIn(""); return; }
+  boot.timer = setTimeout(() => showBanner("The drive list is taking a while to load. It will appear when the sheet answers."), 15000);
+  let r;
+  try { r = await run("getData"); if (!r || !r.data) throw new Error("The sheet's answer had no drive list."); }
+  catch (e) { clearTimeout(boot.timer); fail((e && e.message) || String(e)); return; }
+  clearTimeout(boot.timer);
+  try { start(r); } catch (e) { db = null; fail("Page error: " + ((e && e.message) || e)); }
+}
+function start(r) {
+  const me = r.me || {};
+  S.uid = me.email || null; S.canWrite = !!me.canEdit; S.names = r.names || {};
+  document.body.classList.remove("out");
+  if (me.email) $("#whoami").textContent = "Signed in as " + (me.name || me.email);
+  $("#signout").hidden = false;
+  S.readOnly = !me.canEdit;
+  showBanner(S.readOnly ? RO_MSG : "");
+  load(r.data);
+  render();
+  clearInterval(start.iv); start.iv = setInterval(poll, 30000);
+  if (!start.vis) { start.vis = true; document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(); }); }
+}
+window.__deskEnd = "yt4b-storage-desk:end";
+window.__deskStarted = true;
+boot();
+})();
+</script>
+</body>
+</html>
