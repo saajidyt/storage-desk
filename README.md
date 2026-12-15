@@ -1,13 +1,13 @@
 # yt4b Storage Desk
 
-The Storage Desk page, hosted on GitHub Pages at https://storage.ytforbrands.com.
+The Storage Desk at https://storage.ytforbrands.com, hosted on GitHub Pages.
 
-- **This repo** only holds the page (`index.html`). No data, passwords or email lists live here.
-- **The data** stays in the Google Sheet "yt4b Storage Desk data".
-- **The backend** is the Apps Script in the "YT4B Storage" Google Sheet. The page talks to its
-  "storage.ytforbrands.com website API" deployment.
-- **Sign-in:** an @ytforbrands.com email plus the team password (view) or the editor password
-  (people on the Editors tab, to change things). Set both from the **Storage Desk** menu in the
-  YT4B Storage sheet.
-
-The old Google link to the Storage Desk keeps working as before.
+- **This repo** only holds the sign-in screen (`index.html`). No data, page code or passwords live here.
+- **Sign-in:** people type their @ytforbrands.com email, get a 6-digit code by email and stay signed in
+  for 30 days. There are no passwords.
+- **The page itself** is Index.html in the Apps Script of the "YT4B Storage" Google Sheet. After sign-in
+  the site loads it from the "storage.ytforbrands.com website API" deployment. When Index.html or
+  Code.gs changes, make a new version of that deployment too (Deploy → Manage deployments → edit →
+  New version), as well as the original Google link's deployment.
+- **The data** stays in the Google Sheet "yt4b Storage Desk data". Everyone at the company can view;
+  the deployment's owner and the emails on its Editors tab can change things.
